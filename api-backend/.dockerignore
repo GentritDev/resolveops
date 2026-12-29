@@ -1,0 +1,9 @@
+.env
+.env.*
+.venv/
+__pycache__/
+.pytest_cache/
+*.py[cod]
+tests/
+requirements-dev.txt
+DEPLOYMENT.md
