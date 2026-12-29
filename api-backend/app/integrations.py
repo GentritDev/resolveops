@@ -95,7 +95,11 @@ async def resolve_organization_executor(connection: Any, organization_id: str) -
     config = _config_dict(row["config"])
     if provider == "resend":
         api_key = decrypt_secret(row["secret_ciphertext"]) or os.environ.get("RESEND_API_KEY", "").strip()
-        from_email = str(config.get("fromEmail") or "").strip() or os.environ.get("RESEND_FROM_EMAIL", "").strip()
+        from_email = (
+    str(config.get("fromEmail") or "").strip()
+    or os.environ.get("RESEND_FROM_EMAIL", "").strip()
+    or "onboarding@resend.dev"
+)
         from_name = str(config.get("fromName") or "").strip()
         return ResolvedExecutor(
             ResendExecutor(api_key, from_email, from_name, _timeout_seconds(config)),

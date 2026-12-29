@@ -319,7 +319,7 @@
 .hero {
   background: var(--ink);
   color: var(--white);
-  padding: 36px 0 64px;
+  padding: 48px 0 0;
   text-align: center;
 }
 .eyebrow {
@@ -374,7 +374,8 @@
   color: var(--muted-light);
 }
 .plateWrap {
-  margin-top: 30px;
+  margin-top: calc(100vh - 430px);
+  padding-bottom: 64px;
 }
 
 /* Hero approval plate ------------------------------------------------------ */

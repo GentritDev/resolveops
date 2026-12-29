@@ -1,4 +1,4 @@
-export const SUPPORT_EMAIL = 'support@gentrit.me'
+export const SUPPORT_EMAIL = 'onboarding@resend.dev'
 
 export type AuditLine = {
   time: string
