@@ -91,9 +91,19 @@ BEGIN
 
   IF EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid = 'public.audit_logs'::regclass AND tgname = 'audit_logs_prevent_mutation' AND NOT tgisinternal) THEN
     ALTER TABLE public.audit_logs DISABLE TRIGGER audit_logs_prevent_mutation;
+    UPDATE public.audit_logs AS log
+    SET organization_id = COALESCE(ticket.organization_id, default_org)
+    FROM public.tickets AS ticket
+    WHERE log.organization_id IS NULL
+      AND ticket.id = log.ticket_id;
     UPDATE public.audit_logs SET organization_id = default_org WHERE organization_id IS NULL;
     ALTER TABLE public.audit_logs ENABLE TRIGGER audit_logs_prevent_mutation;
   ELSE
+    UPDATE public.audit_logs AS log
+    SET organization_id = COALESCE(ticket.organization_id, default_org)
+    FROM public.tickets AS ticket
+    WHERE log.organization_id IS NULL
+      AND ticket.id = log.ticket_id;
     UPDATE public.audit_logs SET organization_id = default_org WHERE organization_id IS NULL;
   END IF;
 END;
