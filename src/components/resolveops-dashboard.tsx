@@ -181,8 +181,15 @@ function ClerkDashboard({ initialView = "triage" }: { initialView?: DashboardVie
     isLoaded && isSignedIn ? "/api/workspace/context" : null,
     async (url: string) => {
       const response = await fetch(url, { cache: "no-store" });
-      if (!response.ok) throw new Error("Could not load workspace context.");
-      return (await response.json()) as WorkspaceContext;
+      const payload = (await response.json().catch(() => null)) as
+        | (WorkspaceContext & { error?: string })
+        | null;
+      if (!response.ok || !payload) {
+        throw new Error(
+          payload?.error ?? "Could not load workspace context.",
+        );
+      }
+      return payload;
     },
     { revalidateOnFocus: false },
   );
@@ -201,7 +208,13 @@ function ClerkDashboard({ initialView = "triage" }: { initialView?: DashboardVie
   }
   if (contextError) {
     return (
-      <WorkspaceLoading error="We could not load your workspace. Refresh the page to try again." />
+      <WorkspaceLoading
+        error={
+          contextError instanceof Error && contextError.message
+            ? contextError.message
+            : "We could not load your workspace. Refresh the page to try again."
+        }
+      />
     );
   }
   if (!context) return <WorkspaceLoading />;

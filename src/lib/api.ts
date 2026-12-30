@@ -31,14 +31,28 @@ export const demoMetrics: Metrics = {
 const apiUrl = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, '')
 export const apiTransport = apiUrl ? 'FastAPI' : 'Next.js API'
 export const hasLiveApi = Boolean(apiUrl)
+// Hosted FastAPI instances (e.g. Render free tier) can take ~20s to wake from
+// idle, so cross-origin calls get a longer budget than same-origin Next.js routes.
+const requestTimeoutMs = apiUrl ? 45_000 : 15_000
 
 function apiPath(nextPath: string, fastApiPath: string) {
   return apiUrl ? fastApiPath : nextPath
 }
 
 async function request<T>(path: string, init: RequestInit = {}, getToken?: TokenProvider): Promise<T> {
-  const token = getToken ? await getToken() : null
-  const response = await fetch(`${apiUrl ?? ''}${path}`, { ...init, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...init.headers }, signal: AbortSignal.timeout(15000), cache: 'no-store' })
+  const target = apiUrl ?? 'the ResolveOps API'
+  let response: Response
+  try {
+    const token = getToken ? await getToken() : null
+    response = await fetch(`${apiUrl ?? ''}${path}`, { ...init, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...init.headers }, signal: AbortSignal.timeout(requestTimeoutMs), cache: 'no-store' })
+  } catch (error) {
+    const timedOut = error instanceof DOMException && (error.name === 'TimeoutError' || error.name === 'AbortError')
+    throw new ApiError(
+      timedOut
+        ? `${target} did not respond within ${requestTimeoutMs / 1000} seconds. If the service is waking up, try again in a moment.`
+        : `Could not reach ${target}. The request was blocked (CORS or network) or the service is offline.`,
+    )
+  }
   if (!response.ok) {
     const data = await response.json().catch(() => null) as { error?: string; detail?: unknown } | null
     const validation = Array.isArray(data?.detail) ? data.detail.map((issue) => typeof issue === 'object' && issue !== null && 'msg' in issue ? String(issue.msg) : '').filter(Boolean).join('; ') : typeof data?.detail === 'string' ? data.detail : undefined
