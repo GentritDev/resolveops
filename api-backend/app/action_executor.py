@@ -4,6 +4,7 @@ import asyncio
 import hashlib
 import hmac
 import json
+import logging
 import os
 import time
 from dataclasses import dataclass
@@ -11,6 +12,38 @@ from typing import Any, Protocol
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
 from urllib.request import HTTPRedirectHandler, Request, build_opener
+
+logger = logging.getLogger(__name__)
+
+RESEND_FALLBACK_FROM_NAME = "ResolveOps"
+RESEND_FALLBACK_FROM_EMAIL = "notifications@mail.gentrit.me"
+RESEND_FALLBACK_FROM = f"{RESEND_FALLBACK_FROM_NAME} <{RESEND_FALLBACK_FROM_EMAIL}>"
+
+
+def parse_resend_sender(value: str) -> tuple[str, str]:
+    """Returns (name, email) from either 'Name <email@domain>' or 'email@domain'."""
+    cleaned = " ".join((value or "").replace("\r", " ").replace("\n", " ").split())
+    if cleaned.endswith(">") and "<" in cleaned:
+        name, _, rest = cleaned.rpartition("<")
+        email = rest[:-1].strip()
+        return name.strip().strip('"').strip(), email
+    return "", cleaned
+
+
+def resolve_resend_sender(from_email: str | None = None, from_name: str | None = None) -> tuple[str, str]:
+    """Single source of truth for the Resend sender: explicit workspace value,
+    then RESEND_FROM_EMAIL, then 'ResolveOps <notifications@mail.gentrit.me>'."""
+    raw = (from_email or "").strip() or os.environ.get("RESEND_FROM_EMAIL", "").strip() or RESEND_FALLBACK_FROM
+    parsed_name, parsed_email = parse_resend_sender(raw)
+    name = (from_name or "").strip() or parsed_name
+    return parsed_email, name
+
+
+def resend_env_config() -> tuple[str, str, str]:
+    """Reads RESEND_API_KEY and RESEND_FROM_EMAIL for one centralized sender setup."""
+    api_key = os.environ.get("RESEND_API_KEY", "").strip()
+    from_email, from_name = resolve_resend_sender()
+    return api_key, from_email, from_name
 
 
 @dataclass(frozen=True)
@@ -188,18 +221,33 @@ class ResendExecutor:
         reply = str(payload.get("reply") or "").strip()
 
         if not self.api_key or not self.from_email:
+            logger.error(
+                "Resend send aborted (idempotency_key=%s): RESEND_API_KEY or RESEND_FROM_EMAIL is missing.",
+                idempotency_key,
+            )
             return _resend_failure(
                 "resend_not_configured",
                 "RESEND_API_KEY and RESEND_FROM_EMAIL must be configured before sending.",
             )
         if "@" not in self.from_email or "." not in self.from_email.rsplit("@", 1)[-1]:
+            logger.error(
+                "Resend send aborted (idempotency_key=%s): invalid sender address %r.",
+                idempotency_key,
+                self.from_email,
+            )
             return _resend_failure(
                 "sender_not_configured",
                 "RESEND_FROM_EMAIL must be a valid sender email address.",
             )
         if not recipient or "@" not in recipient or "." not in recipient.rsplit("@", 1)[-1]:
+            logger.error(
+                "Resend send aborted (idempotency_key=%s): invalid recipient address %r.",
+                idempotency_key,
+                recipient,
+            )
             return _resend_failure("invalid_recipient", "The ticket has no valid customer email address to send to.", recipient=recipient)
         if not reply:
+            logger.error("Resend send aborted (idempotency_key=%s): approved reply is empty.", idempotency_key)
             return _resend_failure("empty_reply", "The approved reply is empty. Add a customer reply before executing.", recipient=recipient)
 
         if not source_subject:
@@ -252,6 +300,13 @@ class ResendExecutor:
         try:
             status_code, raw = await asyncio.to_thread(send)
         except ExecutionFailure as error:
+            logger.error(
+                "Resend delivery unconfirmed (idempotency_key=%s, from=%s, to=%s): %s",
+                idempotency_key,
+                sender,
+                recipient,
+                error,
+            )
             return _resend_failure(error.code, str(error), recipient=recipient, subject=subject)
 
         parsed: dict[str, Any] = {}
@@ -270,6 +325,14 @@ class ResendExecutor:
                 f"Resend rejected the email (HTTP {status_code}): {provider_message}"
                 if provider_message
                 else f"Resend rejected the email with HTTP {status_code}."
+            )
+            logger.error(
+                "Resend rejected email (idempotency_key=%s, status=%s, from=%s, to=%s): %s",
+                idempotency_key,
+                status_code,
+                sender,
+                recipient,
+                message,
             )
             return _resend_failure(code, message, recipient=recipient, subject=subject, http_status=status_code)
 
@@ -297,10 +360,11 @@ def build_executor(mode: str | None = None) -> ActionExecutor:
     if selected == "dry_run":
         return DryRunExecutor()
     if selected == "resend":
+        api_key, from_email, from_name = resend_env_config()
         return ResendExecutor(
-            os.environ.get("RESEND_API_KEY", ""),
-            os.environ.get("RESEND_FROM_EMAIL", ""),
-            os.environ.get("RESEND_FROM_NAME", ""),
+            api_key,
+            from_email,
+            os.environ.get("RESEND_FROM_NAME", "").strip() or from_name,
             float(os.environ.get("ACTION_EXECUTOR_TIMEOUT_SECONDS", "10")),
         )
     if selected == "webhook":

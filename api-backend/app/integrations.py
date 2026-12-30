@@ -9,7 +9,13 @@ from typing import Any
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-from .action_executor import ActionExecutor, FailedExecutor, ResendExecutor, WebhookExecutor
+from .action_executor import (
+    ActionExecutor,
+    FailedExecutor,
+    ResendExecutor,
+    WebhookExecutor,
+    resend_env_config,
+)
 
 AAD = b"resolveops.integration.secret.v1"
 
@@ -94,13 +100,12 @@ async def resolve_organization_executor(connection: Any, organization_id: str) -
     provider = row["provider"]
     config = _config_dict(row["config"])
     if provider == "resend":
-        api_key = decrypt_secret(row["secret_ciphertext"]) or os.environ.get("RESEND_API_KEY", "").strip()
-        from_email = (
-            str(config.get("fromEmail") or "").strip()
-            or os.environ.get("RESEND_FROM_EMAIL", "").strip()
-            or "onboarding@resend.dev"
-        )
-        from_name = str(config.get("fromName") or "").strip()
+        env_api_key, env_from_email, env_from_name = resend_env_config()
+        api_key = decrypt_secret(row["secret_ciphertext"]) or env_api_key
+        config_from_email = str(config.get("fromEmail") or "").strip()
+        config_from_name = str(config.get("fromName") or "").strip()
+        from_email = config_from_email or env_from_email
+        from_name = config_from_name or ("" if config_from_email else env_from_name)
         return ResolvedExecutor(
             ResendExecutor(api_key, from_email, from_name, _timeout_seconds(config)),
             "resend",

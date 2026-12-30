@@ -11,7 +11,7 @@ import type { SqlClient } from './db'
 import { decryptSecret, encryptSecret, isSecretEncryptionConfigured } from './crypto'
 import { boundedString, HttpError, isEmail } from './http'
 import { ADMIN_ROLES, type Membership } from './workspace'
-import { RESEND_SANDBOX_SENDER } from '@/src/lib/resend-preset'
+import { RESEND_API_ORIGIN, resendEnvApiKey, resendEnvSender } from './resend'
 
 export { INTEGRATION_PROVIDERS }
 export type { ActiveExecutorSummary, IntegrationConfig, IntegrationProvider, IntegrationStatus, IntegrationView }
@@ -53,13 +53,11 @@ export type ExecutionTarget =
       source: 'organization' | 'environment'
     }
 
-export const RESEND_API_ORIGIN = 'https://api.resend.com'
-
 function envResendApiKey() {
-  return (process.env.RESEND_API_KEY || '').trim()
+  return resendEnvApiKey()
 }
 function envResendFromEmail() {
-  return (process.env.RESEND_FROM_EMAIL || '').trim() || RESEND_SANDBOX_SENDER
+  return resendEnvSender().email
 }
 function envWebhookUrl() {
   return (process.env.ACTION_EXECUTOR_WEBHOOK_URL || '').trim()
@@ -377,11 +375,23 @@ export async function testIntegration(
           message = `Resend accepted the API key. Deliveries will be sent from ${fromEmail}.`
         } else if (response.status === 401 || response.status === 403) {
           message = `Resend rejected the API key (HTTP ${response.status}). Check the stored key or RESEND_API_KEY.`
+          console.error('[resend] API key rejected during connection test.', {
+            organizationId,
+            status: response.status,
+          })
         } else {
           message = `Resend returned HTTP ${response.status} while verifying the API key.`
+          console.error('[resend] connection test returned an unexpected status.', {
+            organizationId,
+            status: response.status,
+          })
         }
-      } catch {
+      } catch (error) {
         message = 'Could not reach Resend to verify the API key. Check the connection and try again.'
+        console.error('[resend] connection test failed.', {
+          organizationId,
+          error: error instanceof Error ? error.name : 'UnknownError',
+        })
       }
     }
   } else {
@@ -477,13 +487,14 @@ export async function resolveExecutionTarget(sql: SqlClient, organizationId: str
   if (row?.provider === 'resend') {
     const config = parseResendConfig(row)
     const apiKey = decryptSecret(row.secret_ciphertext) || envResendApiKey()
+    const envSender = resendEnvSender()
     return {
       mode: 'resend',
       integrationId: row.id,
       provider: 'resend',
       apiKey: apiKey || null,
-      fromEmail: config.fromEmail || envResendFromEmail(),
-      fromName: config.fromName,
+      fromEmail: config.fromEmail || envSender.email,
+      fromName: config.fromName || (config.fromEmail ? '' : envSender.name),
       source: 'organization',
     }
   }
@@ -501,13 +512,14 @@ export async function resolveExecutionTarget(sql: SqlClient, organizationId: str
   }
   const mode = envExecutorMode()
   if (mode === 'resend') {
+    const sender = resendEnvSender()
     return {
       mode: 'resend',
       integrationId: null,
       provider: 'resend',
       apiKey: envResendApiKey() || null,
-      fromEmail: envResendFromEmail(),
-      fromName: '',
+      fromEmail: sender.email,
+      fromName: sender.name,
       source: 'environment',
     }
   }
@@ -563,7 +575,7 @@ export async function describeActiveExecutor(
 export function getIntegrationEnvStatus() {
   return {
     resendApiKeyConfigured: Boolean(envResendApiKey()),
-    resendFromConfigured: Boolean(envResendFromEmail()),
+    resendFromConfigured: Boolean((process.env.RESEND_FROM_EMAIL || '').trim()),
     webhookEnvConfigured: Boolean(envWebhookUrl() && envWebhookSecret().length >= 32),
     encryptionConfigured: isSecretEncryptionConfigured(),
   }

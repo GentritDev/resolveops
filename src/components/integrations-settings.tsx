@@ -19,7 +19,11 @@ import {
   Zap,
 } from 'lucide-react'
 import WorkspaceNav from '@/src/components/workspace-nav'
-import { RESEND_SANDBOX_SENDER, RESEND_VERIFIED_DOMAIN } from '@/src/lib/resend-preset'
+import {
+  RESEND_FALLBACK_FROM,
+  RESEND_FALLBACK_FROM_EMAIL,
+  RESEND_VERIFIED_DOMAIN,
+} from '@/src/lib/resend-preset'
 import type {
   IntegrationEnvStatus,
   IntegrationsResponse,
@@ -241,40 +245,39 @@ function ResendCard({
             type="email"
             value={fromEmail}
             onChange={(event) => setFromEmail(event.target.value)}
-            placeholder={
-              env.resendFromConfigured
-                ? `Falls back to ${RESEND_SANDBOX_SENDER}`
-                : 'support@yourdomain.com'
-            }
+            placeholder={RESEND_FALLBACK_FROM_EMAIL}
             autoComplete="off"
-            aria-describedby="resend-sandbox-note"
+            aria-describedby="resend-sender-note"
             className={inputClass}
           />
           <div className="flex flex-wrap items-center gap-2 pt-0.5">
             <button
               type="button"
-              onClick={() => setFromEmail(RESEND_SANDBOX_SENDER)}
+              onClick={() => setFromEmail(RESEND_FALLBACK_FROM_EMAIL)}
               className={`inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-semibold transition-colors ${
-                fromEmail === RESEND_SANDBOX_SENDER
+                fromEmail === RESEND_FALLBACK_FROM_EMAIL
                   ? 'border-primary/40 bg-primary/10 text-primary'
                   : 'border-border bg-muted text-foreground hover:border-primary/40 hover:text-primary'
               }`}
             >
               <Zap size={12} aria-hidden="true" />
-              Use {RESEND_SANDBOX_SENDER}
+              Use {RESEND_FALLBACK_FROM_EMAIL}
             </button>
-            {fromEmail === RESEND_SANDBOX_SENDER && (
+            {fromEmail === RESEND_FALLBACK_FROM_EMAIL && (
               <span role="status" className="text-[11px] font-medium text-primary">
-                Quick-start preset applied
+                Domain sender applied
               </span>
             )}
           </div>
           <p
-            id="resend-sandbox-note"
+            id="resend-sender-note"
             className="rounded-md border border-border bg-muted px-2.5 py-1.5 text-pretty text-[11px] leading-relaxed text-muted-foreground"
           >
-            <span className="font-semibold text-foreground">Sandbox sender:</span> delivery is limited until{' '}
-            <span className="font-mono text-[10px]">{RESEND_VERIFIED_DOMAIN}</span> DNS (SPF/DKIM) is verified.
+            <span className="font-semibold text-foreground">Default sender:</span>{' '}
+            <span className="font-mono text-[10px]">{RESEND_FALLBACK_FROM}</span>
+            {env.resendFromConfigured ? ' (RESEND_FROM_EMAIL is set on the server)' : ' when RESEND_FROM_EMAIL is unset'}.{' '}
+            Delivery requires <span className="font-mono text-[10px]">{RESEND_VERIFIED_DOMAIN}</span> DNS (SPF/DKIM) to be
+            verified.
           </p>
         </div>
         <div className="space-y-1.5">

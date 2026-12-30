@@ -10,6 +10,7 @@ import {
 } from './deliveries'
 import { HttpError, isEmail } from './http'
 import { resolveExecutionTarget, updateIntegrationStatus, type ExecutionTarget } from './integrations'
+import { sendResendEmail } from './resend'
 import type { TicketRow } from './resolveops'
 import type { Membership } from './workspace'
 
@@ -180,52 +181,24 @@ async function runResend(
     return abortWithFailure('empty_reply', 'The approved reply is empty. Add a customer reply before executing.')
   }
 
-  const senderName = target.fromName.replace(/[\r\n<>]+/g, ' ').trim()
-  const body = JSON.stringify({
-    from: senderName ? `${senderName} <${target.fromEmail}>` : target.fromEmail,
-    to: [recipient],
+  const sendResult = await sendResendEmail({
+    apiKey: target.apiKey,
+    fromEmail: target.fromEmail,
+    fromName: target.fromName,
+    to: recipient,
     subject,
     text: bodyText,
+    idempotencyKey,
   })
-  const timeoutSeconds = Math.min(30, Math.max(1, Number(process.env.ACTION_EXECUTOR_TIMEOUT_SECONDS) || 10))
-
-  let response: Response
-  try {
-    response = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      cache: 'no-store',
-      headers: {
-        Authorization: `Bearer ${target.apiKey}`,
-        'Content-Type': 'application/json',
-        'Idempotency-Key': idempotencyKey,
-      },
-      body,
-      signal: AbortSignal.timeout(timeoutSeconds * 1000),
-    })
-  } catch {
+  if (!sendResult.ok) {
     return abortWithFailure(
-      'resend_unconfirmed',
-      'Resend did not confirm acceptance (timeout or network error). The delivery was not retried to prevent duplicate email.',
+      sendResult.errorCode,
+      sendResult.message,
+      sendResult.httpStatus ? { http_status: sendResult.httpStatus } : {},
     )
   }
 
-  const data = (await response.json().catch(() => null)) as
-    | { id?: unknown; message?: unknown }
-    | null
-  if (!response.ok) {
-    const providerMessage =
-      typeof data?.message === 'string' && data.message.trim() ? data.message.trim().slice(0, 200) : ''
-    const errorCode = response.status === 401 || response.status === 403 ? 'resend_unauthorized' : 'resend_rejected'
-    return abortWithFailure(
-      errorCode,
-      providerMessage
-        ? `Resend rejected the email (HTTP ${response.status}): ${providerMessage}`
-        : `Resend rejected the email with HTTP ${response.status}.`,
-      { http_status: response.status },
-    )
-  }
-
-  const providerMessageId = typeof data?.id === 'string' && data.id.trim() ? data.id.trim() : null
+  const providerMessageId = sendResult.providerMessageId
   const updated = await markDeliverySent(sql, row.id, providerMessageId)
   const sentRow: DeliveryRow = updated ?? { ...row, status: 'sent', provider_message_id: providerMessageId }
   await updateIntegrationStatus(

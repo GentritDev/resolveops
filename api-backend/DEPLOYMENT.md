@@ -2,7 +2,7 @@
 
 This service runs outside the Next.js/Vercel runtime and connects to the existing Neon Postgres database. The checked-in `.env.example` contains placeholders only. Keep real credentials in the hosting provider's secret manager; never commit `.env`.
 
-For a no-DNS-change Resend sandbox start, set `RESEND_FROM_EMAIL=onboarding@resend.dev`. A workspace-specific `fromEmail` remains the optional override.
+Resend delivery sends from `RESEND_FROM_EMAIL` (default: `ResolveOps <notifications@mail.gentrit.me>`) using the `mail.gentrit.me` domain, which must have SPF/DKIM verified in Resend. A workspace-specific `fromEmail` remains the optional override.
 
 ## Configure Clerk and Neon
 

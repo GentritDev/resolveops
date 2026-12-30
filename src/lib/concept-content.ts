@@ -1,4 +1,6 @@
-export const SUPPORT_EMAIL = 'onboarding@resend.dev'
+import { RESEND_FALLBACK_FROM_EMAIL } from '@/src/lib/resend-preset'
+
+export const SUPPORT_EMAIL = RESEND_FALLBACK_FROM_EMAIL
 
 export type AuditLine = {
   time: string

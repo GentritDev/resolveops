@@ -4,7 +4,10 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { UserButton } from '@clerk/nextjs'
 import { Activity, ArrowRight, Building2, Check, Copy, LoaderCircle, Mail, ShieldCheck, UserPlus } from 'lucide-react'
-import { RESEND_SANDBOX_SENDER, RESEND_VERIFIED_DOMAIN } from '@/src/lib/resend-preset'
+import {
+  RESEND_FALLBACK_FROM_EMAIL,
+  RESEND_VERIFIED_DOMAIN,
+} from '@/src/lib/resend-preset'
 
 function slugify(value: string) {
   return value
@@ -56,7 +59,7 @@ export default function WorkspaceOnboarding({
 
   async function copySandboxSender() {
     try {
-      await navigator.clipboard.writeText(RESEND_SANDBOX_SENDER)
+      await navigator.clipboard.writeText(RESEND_FALLBACK_FROM_EMAIL)
       setSenderCopied(true)
       window.setTimeout(() => setSenderCopied(false), 1800)
     } catch {
@@ -233,11 +236,12 @@ export default function WorkspaceOnboarding({
               <Mail size={14} className="text-primary" aria-hidden="true" /> Email delivery quick start
             </h2>
             <p className="mt-1 text-pretty text-[11px] leading-relaxed text-muted-foreground">
-              Not ready to verify a domain? Start with Resend&apos;s sandbox sender, then switch to your own domain later.
+              Approved replies are sent from your Resend-verified domain. This is the default sender unless{' '}
+              <span className="font-mono text-[10px]">RESEND_FROM_EMAIL</span> overrides it.
             </p>
             <div className="mt-2.5 flex flex-wrap items-center gap-2">
               <code className="rounded-md border border-border bg-card px-2 py-1 font-mono text-[11px] text-foreground">
-                {RESEND_SANDBOX_SENDER}
+                {RESEND_FALLBACK_FROM_EMAIL}
               </code>
               <button
                 type="button"
@@ -249,8 +253,8 @@ export default function WorkspaceOnboarding({
               </button>
             </div>
             <p className="mt-2 text-pretty text-[11px] leading-relaxed text-muted-foreground">
-              Sandbox delivery is limited until <span className="font-mono text-[10px]">{RESEND_VERIFIED_DOMAIN}</span>{' '}
-              DNS (SPF/DKIM) is verified. After your workspace is created, apply this preset from the sender field on{' '}
+              Delivery requires <span className="font-mono text-[10px]">{RESEND_VERIFIED_DOMAIN}</span>{' '}
+              DNS (SPF/DKIM) to be verified. After your workspace is created, apply this sender from the sender field on{' '}
               <Link href="/integrations" className="font-semibold text-primary underline underline-offset-2">
                 Integrations
               </Link>
