@@ -160,14 +160,41 @@ BEGIN
 END;
 $$;
 
-INSERT INTO public.audit_logs (
-  source_event_id, actor_id, action, ticket_id, previous_state, next_state,
-  idempotency_key, payload, created_at
-)
-SELECT e.id, e.actor_id, e.event_type, e.ticket_id, e.from_status, e.to_status,
-       e.payload->>'idempotency_key', e.payload, e.created_at
-FROM public.audit_events e
-ON CONFLICT (source_event_id) DO NOTHING;
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1
+    FROM information_schema.columns
+    WHERE table_schema = 'public'
+      AND table_name = 'audit_logs'
+      AND column_name = 'organization_id'
+  ) THEN
+    INSERT INTO public.audit_logs (
+      source_event_id, actor_id, action, ticket_id, previous_state, next_state,
+      idempotency_key, payload, created_at, organization_id
+    )
+    SELECT e.id, e.actor_id, e.event_type, e.ticket_id, e.from_status, e.to_status,
+           e.payload->>'idempotency_key', e.payload, e.created_at,
+           COALESCE(
+             e.organization_id,
+             t.organization_id,
+             (SELECT id FROM public.organizations WHERE slug = 'default' LIMIT 1)
+           )
+    FROM public.audit_events e
+    LEFT JOIN public.tickets t ON t.id = e.ticket_id
+    ON CONFLICT (source_event_id) DO NOTHING;
+  ELSE
+    INSERT INTO public.audit_logs (
+      source_event_id, actor_id, action, ticket_id, previous_state, next_state,
+      idempotency_key, payload, created_at
+    )
+    SELECT e.id, e.actor_id, e.event_type, e.ticket_id, e.from_status, e.to_status,
+           e.payload->>'idempotency_key', e.payload, e.created_at
+    FROM public.audit_events e
+    ON CONFLICT (source_event_id) DO NOTHING;
+  END IF;
+END;
+$$;
 
 CREATE TABLE IF NOT EXISTS public.idempotency_keys (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

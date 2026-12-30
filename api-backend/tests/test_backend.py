@@ -175,6 +175,9 @@ def test_public_intake_and_audit_sync_preserve_organization_ownership() -> None:
 
     root = Path(__file__).resolve().parents[2]
     intake_source = (root / "src" / "lib" / "server" / "intake.ts").read_text(encoding="utf-8")
+    base_migration_source = (
+        root / "api-backend" / "migrations" / "001_resolveops_api.sql"
+    ).read_text(encoding="utf-8")
     migration_source = (
         root / "api-backend" / "migrations" / "006_repair_audit_event_tenancy.sql"
     ).read_text(encoding="utf-8")
@@ -182,6 +185,12 @@ def test_public_intake_and_audit_sync_preserve_organization_ownership() -> None:
     assert "INSERT INTO public.tickets" in intake_source
     assert "organization_id, code," in intake_source
     assert "SELECT created.organization_id, created.id, 'public-support-intake'" in intake_source
+    assert "table_name = 'audit_logs'" in base_migration_source
+    assert "COALESCE(" in base_migration_source
+    assert "e.organization_id" in base_migration_source
+    assert "t.organization_id" in base_migration_source
+    assert "WHERE slug = 'default'" in base_migration_source
+    assert "LEFT JOIN public.tickets t ON t.id = e.ticket_id" in base_migration_source
     assert "COALESCE(NEW.organization_id, resolved_organization_id)" in migration_source
     assert "FROM public.tickets" in migration_source
 
