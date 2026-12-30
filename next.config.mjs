@@ -8,13 +8,28 @@ if (!process.env.CLERK_ENCRYPTION_KEY) {
   process.env.CLERK_ENCRYPTION_KEY = createHash('sha256').update(seed).digest('hex')
 }
 
+// The dashboard talks to the hosted FastAPI directly when either of these is set,
+// so the browser needs that origin in connect-src.
+const apiOrigins = [...new Set(
+  [process.env.NEXT_PUBLIC_API_URL, process.env.FASTAPI_BASE_URL]
+    .map((value) => {
+      if (!value) return ''
+      try {
+        return new URL(value).origin
+      } catch {
+        return ''
+      }
+    })
+    .filter(Boolean),
+)]
+
 const contentSecurityPolicy = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://*.clerk.accounts.dev https://*.clerk.com https://challenges.cloudflare.com",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https://img.clerk.com https://*.clerk.com",
   "font-src 'self' data:",
-  "connect-src 'self' https://*.clerk.accounts.dev https://*.clerk.com https://api.clerk.com",
+  ["connect-src 'self' https://*.clerk.accounts.dev https://*.clerk.com https://api.clerk.com", ...apiOrigins].join(' '),
   "frame-src https://challenges.cloudflare.com https://*.clerk.accounts.dev https://*.clerk.com",
   "worker-src 'self' blob:",
   "object-src 'none'",

@@ -8,9 +8,16 @@ export class HttpError extends Error {
 }
 
 export function errorResponse(error: unknown) {
-  const status = error instanceof HttpError ? error.status : 500
-  const message = error instanceof HttpError ? error.message : 'Unexpected server error.'
-  return Response.json({ error: message }, { status, headers: { 'Cache-Control': 'no-store' } })
+  if (error instanceof HttpError) {
+    return Response.json({ error: error.message }, { status: error.status, headers: { 'Cache-Control': 'no-store' } })
+  }
+  if (error instanceof Error && /DATABASE_URL is not available/i.test(error.message)) {
+    return Response.json(
+      { error: 'The database is not connected to this deployment. Add DATABASE_URL to the project environment and redeploy.' },
+      { status: 503, headers: { 'Cache-Control': 'no-store' } },
+    )
+  }
+  return Response.json({ error: 'Unexpected server error.' }, { status: 500, headers: { 'Cache-Control': 'no-store' } })
 }
 
 export function requestHash(value: unknown) {
