@@ -170,6 +170,22 @@ def test_state_machine_only_allows_explicit_transitions() -> None:
     assert "APPROVED" not in TRANSITIONS["approve"][0]
 
 
+def test_public_intake_and_audit_sync_preserve_organization_ownership() -> None:
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    intake_source = (root / "src" / "lib" / "server" / "intake.ts").read_text(encoding="utf-8")
+    migration_source = (
+        root / "api-backend" / "migrations" / "006_repair_audit_event_tenancy.sql"
+    ).read_text(encoding="utf-8")
+
+    assert "INSERT INTO public.tickets" in intake_source
+    assert "organization_id, code," in intake_source
+    assert "SELECT created.organization_id, created.id, 'public-support-intake'" in intake_source
+    assert "COALESCE(NEW.organization_id, resolved_organization_id)" in migration_source
+    assert "FROM public.tickets" in migration_source
+
+
 def test_public_intake_triage_requires_signature(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("FASTAPI_INTERNAL_SECRET", "a" * 40)
     app = create_app(database_pool=object(), inference_model=load_model(None))

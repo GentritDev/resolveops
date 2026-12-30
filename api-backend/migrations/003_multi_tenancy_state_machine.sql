@@ -55,13 +55,20 @@ ALTER TABLE public.idempotency_records ADD COLUMN IF NOT EXISTS organization_id 
 
 CREATE OR REPLACE FUNCTION public.resolveops_sync_audit_event()
 RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+  resolved_organization_id UUID;
 BEGIN
+  SELECT organization_id INTO resolved_organization_id
+  FROM public.tickets
+  WHERE id = NEW.ticket_id;
+
   INSERT INTO public.audit_logs (
     source_event_id, actor_id, action, ticket_id, previous_state, next_state,
     idempotency_key, payload, created_at, organization_id
   ) VALUES (
     NEW.id, NEW.actor_id, NEW.event_type, NEW.ticket_id, NEW.from_status,
-    NEW.to_status, NEW.payload->>'idempotency_key', NEW.payload, NEW.created_at, NEW.organization_id
+    NEW.to_status, NEW.payload->>'idempotency_key', NEW.payload, NEW.created_at,
+    COALESCE(NEW.organization_id, resolved_organization_id)
   ) ON CONFLICT (source_event_id) DO NOTHING;
   RETURN NEW;
 END;
