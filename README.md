@@ -94,7 +94,7 @@ The script checks `/healthz`, missing-token 401, signed-in non-operator 403, app
 | Variable | Set in | Purpose |
 | --- | --- | --- |
 | `RESEND_API_KEY` | Vercel (Next.js) and/or FastAPI | Resend API key for real email delivery. Can be omitted if each workspace stores its own key in the encrypted `integrations` row. |
-| `RESEND_FROM_EMAIL` | Vercel and/or FastAPI | Verified sender email fallback when a workspace has not set its own sender. |
+| `RESEND_FROM_EMAIL` | Vercel and/or FastAPI | Sender fallback when a workspace has not set its own sender. Default: `onboarding@resend.dev` (no custom-domain DNS verification required). |
 | `FASTAPI_BASE_URL` | Vercel | FastAPI origin (no trailing slash). Optional; when unset, public intake uses the built-in triage pipeline. When set, `/support/[slug]` calls FastAPI's signed `/public/intake/triage`. |
 | `FASTAPI_INTERNAL_SECRET` | Vercel **and** FastAPI | Shared 32+ character HMAC secret for the signed internal triage call. Both services must use the same value. |
 | `INTEGRATIONS_ENCRYPTION_KEY` | Vercel **and** FastAPI (recommended) | 32+ character key encrypting workspace-stored provider secrets at rest. Both runtimes must use the same value to decrypt each other's rows; if omitted, the Clerk server secret is used as the fallback. |

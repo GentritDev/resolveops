@@ -2,6 +2,8 @@
 
 This service runs outside the Next.js/Vercel runtime and connects to the existing Neon Postgres database. The checked-in `.env.example` contains placeholders only. Keep real credentials in the hosting provider's secret manager; never commit `.env`.
 
+For a no-DNS-change Resend sandbox start, set `RESEND_FROM_EMAIL=onboarding@resend.dev`. A workspace-specific `fromEmail` remains the optional override.
+
 ## Configure Clerk and Neon
 
 In the Vercel project, use the connected Clerk and Neon integrations to provide `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, and `DATABASE_URL`; the Next.js API uses these directly and does not require manually copied secrets. Operators create or join a workspace in the dashboard; authorization is derived from the user's `public.organization_members` role (`owner`, `admin`, or `operator`), not from Clerk public metadata.

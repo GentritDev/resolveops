@@ -241,7 +241,11 @@ function ResendCard({
             type="email"
             value={fromEmail}
             onChange={(event) => setFromEmail(event.target.value)}
-            placeholder={env.resendFromConfigured ? 'Falls back to RESEND_FROM_EMAIL' : 'support@yourdomain.com'}
+            placeholder={
+              env.resendFromConfigured
+                ? `Falls back to ${RESEND_SANDBOX_SENDER}`
+                : 'support@yourdomain.com'
+            }
             autoComplete="off"
             aria-describedby="resend-sandbox-note"
             className={inputClass}

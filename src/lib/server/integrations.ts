@@ -11,6 +11,7 @@ import type { SqlClient } from './db'
 import { decryptSecret, encryptSecret, isSecretEncryptionConfigured } from './crypto'
 import { boundedString, HttpError, isEmail } from './http'
 import { ADMIN_ROLES, type Membership } from './workspace'
+import { RESEND_SANDBOX_SENDER } from '@/src/lib/resend-preset'
 
 export { INTEGRATION_PROVIDERS }
 export type { ActiveExecutorSummary, IntegrationConfig, IntegrationProvider, IntegrationStatus, IntegrationView }
@@ -58,7 +59,7 @@ function envResendApiKey() {
   return (process.env.RESEND_API_KEY || '').trim()
 }
 function envResendFromEmail() {
-  return (process.env.RESEND_FROM_EMAIL || '').trim()
+  return (process.env.RESEND_FROM_EMAIL || '').trim() || RESEND_SANDBOX_SENDER
 }
 function envWebhookUrl() {
   return (process.env.ACTION_EXECUTOR_WEBHOOK_URL || '').trim()
