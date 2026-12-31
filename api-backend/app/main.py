@@ -715,11 +715,17 @@ def create_app(*, database_pool: Any = None, inference_model: InferenceModel | N
         async with request.app.state.pool.acquire() as connection:
             async with connection.transaction():
                 row = await connection.fetchrow(
-                    f"""SELECT {TICKET_COLUMNS} FROM public.tickets t
-                        JOIN public.organizations o ON o.id = t.organization_id
-                        WHERE t.code = $1 AND o.slug = $2 LIMIT 1 FOR UPDATE OF t""",
-                    ticket_code, organization_slug,
-                )
+        """
+        SELECT t.*
+        FROM public.tickets t
+        JOIN public.organizations o ON o.id = t.organization_id
+        WHERE t.code = $1 AND o.slug = $2
+        LIMIT 1
+        FOR UPDATE OF t
+        """,
+        ticket_code,
+        organization_slug,
+    )
                 if not row:
                     raise HTTPException(status_code=404, detail="Ticket not found for this organization.")
                 if row["status"] != "NEW":
