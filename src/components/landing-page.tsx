@@ -492,13 +492,6 @@ function LandingContent({ authEnabled }: { authEnabled: boolean }) {
               <Link href="/workspace" className={`${styles.btn} ${styles.btnWhite} ${styles.btnLarge}`}>
                 Open the console <ArrowRight size={16} aria-hidden="true" />
               </Link>
-              <button
-                type="button"
-                onClick={() => setInquiry({ topic: 'Team plan access', source: 'hero' })}
-                className={`${styles.btn} ${styles.btnOutlineWhite} ${styles.btnLarge}`}
-              >
-                Request Team access <Mail size={16} aria-hidden="true" />
-              </button>
               <Link href="/support/demo" className={`${styles.btn} ${styles.btnOutlineWhite} ${styles.btnLarge}`}>
                 Try the intake demo <ArrowUpRight size={16} aria-hidden="true" />
               </Link>
