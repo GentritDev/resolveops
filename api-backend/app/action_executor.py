@@ -18,6 +18,12 @@ logger = logging.getLogger(__name__)
 RESEND_FALLBACK_FROM_NAME = "ResolveOps"
 RESEND_FALLBACK_FROM_EMAIL = "notifications@mail.gentrit.me"
 RESEND_FALLBACK_FROM = f"{RESEND_FALLBACK_FROM_NAME} <{RESEND_FALLBACK_FROM_EMAIL}>"
+OWNER_INBOX_FALLBACK = "gentrit.a.tech@gmail.com"
+
+
+def resend_reply_to() -> str:
+    """Owner inbox that customer replies should route to."""
+    return (os.environ.get("CONTACT_TO_EMAIL", "") or "").strip() or OWNER_INBOX_FALLBACK
 
 
 def parse_resend_sender(value: str) -> tuple[str, str]:
@@ -260,11 +266,11 @@ class ResendExecutor:
 
         sender_name = " ".join(self.from_name.replace("<", " ").replace(">", " ").split())
         sender = f"{sender_name} <{self.from_email}>" if sender_name else self.from_email
-        body = json.dumps(
-            {"from": sender, "to": [recipient], "subject": subject, "text": reply},
-            separators=(",", ":"),
-            sort_keys=True,
-        ).encode("utf-8")
+        message_payload: dict[str, Any] = {"from": sender, "to": [recipient], "subject": subject, "text": reply}
+        reply_to = resend_reply_to()
+        if reply_to:
+            message_payload["reply_to"] = [reply_to]
+        body = json.dumps(message_payload, separators=(",", ":"), sort_keys=True).encode("utf-8")
         request = Request(
             self.endpoint, data=body, method="POST",
             headers={
@@ -318,12 +324,14 @@ class ResendExecutor:
             parsed = {}
 
         if not 200 <= status_code < 300:
+            raw_text = " ".join(raw.decode("utf-8", errors="replace").split())[:400] if raw else ""
             provider_message = parsed.get("message")
             provider_message = provider_message.strip()[:200] if isinstance(provider_message, str) and provider_message.strip() else ""
+            provider_detail = raw_text or provider_message
             code = "resend_unauthorized" if status_code in (401, 403) else "resend_rejected"
             message = (
-                f"Resend rejected the email (HTTP {status_code}): {provider_message}"
-                if provider_message
+                f"Resend rejected the email (HTTP {status_code}): {provider_detail}"
+                if provider_detail
                 else f"Resend rejected the email with HTTP {status_code}."
             )
             logger.error(

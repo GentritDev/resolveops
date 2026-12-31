@@ -11,7 +11,7 @@ import type { SqlClient } from './db'
 import { decryptSecret, encryptSecret, isSecretEncryptionConfigured } from './crypto'
 import { boundedString, HttpError, isEmail } from './http'
 import { ADMIN_ROLES, type Membership } from './workspace'
-import { RESEND_API_ORIGIN, resendEnvApiKey, resendEnvSender } from './resend'
+import { resendEnvApiKey, resendEnvSender, resendOwnerEmail, sendResendEmail } from './resend'
 
 export { INTEGRATION_PROVIDERS }
 export type { ActiveExecutorSummary, IntegrationConfig, IntegrationProvider, IntegrationStatus, IntegrationView }
@@ -335,7 +335,7 @@ async function persistIntegrationStatus(
        last_message = EXCLUDED.last_message,
        last_checked_at = now(),
        updated_at = now()`,
-    [organizationId, provider, JSON.stringify(config), secretCiphertext, status, message.slice(0, 300)],
+    [organizationId, provider, JSON.stringify(config), secretCiphertext, status, message.slice(0, 600)],
   )
 }
 
@@ -356,41 +356,44 @@ export async function testIntegration(
 
   if (provider === 'resend') {
     config = parseResendConfig(existing)
-    const apiKey = decryptSecret(existing?.secret_ciphertext) || envResendApiKey()
-    const fromEmail = config.fromEmail || envResendFromEmail()
+    const envSender = resendEnvSender()
+    const apiKey = (decryptSecret(existing?.secret_ciphertext) || '').trim() || envResendApiKey()
+    const fromEmail = config.fromEmail || envSender.email
+    const fromName = config.fromName || (config.fromEmail ? '' : envSender.name)
     if (!apiKey) {
       message = 'RESEND_API_KEY is not configured. Store a workspace API key or set the server key, then test again.'
-    } else if (!fromEmail) {
-      message = 'Set a sender email (or RESEND_FROM_EMAIL) before testing Resend.'
+    } else if (!fromEmail || !isEmail(fromEmail)) {
+      message = 'Set a valid sender email (or RESEND_FROM_EMAIL) before testing Resend.'
     } else {
-      try {
-        const response = await fetch(`${RESEND_API_ORIGIN}/domains`, {
-          method: 'GET',
-          cache: 'no-store',
-          headers: { Authorization: `Bearer ${apiKey}`, Accept: 'application/json' },
-          signal: AbortSignal.timeout(8000),
-        })
-        if (response.ok) {
-          status = 'active'
-          message = `Resend accepted the API key. Deliveries will be sent from ${fromEmail}.`
-        } else if (response.status === 401 || response.status === 403) {
-          message = `Resend rejected the API key (HTTP ${response.status}). Check the stored key or RESEND_API_KEY.`
-          console.error('[resend] API key rejected during connection test.', {
-            organizationId,
-            status: response.status,
-          })
-        } else {
-          message = `Resend returned HTTP ${response.status} while verifying the API key.`
-          console.error('[resend] connection test returned an unexpected status.', {
-            organizationId,
-            status: response.status,
-          })
-        }
-      } catch (error) {
-        message = 'Could not reach Resend to verify the API key. Check the connection and try again.'
+      // Sending-access keys cannot read /domains or /api-keys, so the test
+      // sends a real message through the same /emails endpoint used for delivery.
+      const adminEmail = (membership.user.email || '').trim().toLowerCase()
+      const testRecipient = isEmail(adminEmail) ? adminEmail : resendOwnerEmail()
+      const result = await sendResendEmail({
+        apiKey,
+        fromEmail,
+        fromName,
+        to: testRecipient,
+        subject: 'ResolveOps Resend connection test',
+        text: [
+          `This is a connection test from ${membership.organization.name || 'your ResolveOps workspace'}.`,
+          '',
+          `Resend accepted the API key and delivered this message from ${fromEmail}.`,
+          'Approved customer replies will be delivered through this sender.',
+        ].join('\n'),
+        replyTo: resendOwnerEmail(),
+        idempotencyKey: `resend-test-${randomUUID()}`,
+        purpose: 'connection-test',
+      })
+      if (result.ok) {
+        status = 'active'
+        message = `Test email sent to ${testRecipient} from ${fromEmail}. Deliveries will use this sender.`
+      } else {
+        message = result.message
         console.error('[resend] connection test failed.', {
           organizationId,
-          error: error instanceof Error ? error.name : 'UnknownError',
+          errorCode: result.errorCode,
+          httpStatus: result.httpStatus,
         })
       }
     }
@@ -468,7 +471,7 @@ export async function updateIntegrationStatus(
     `UPDATE public.integrations
      SET last_status = $3, last_message = $4, last_checked_at = now(), updated_at = now()
      WHERE id = $1::uuid AND organization_id = $2::uuid`,
-    [integrationId, organizationId, status, message.slice(0, 300)],
+    [integrationId, organizationId, status, message.slice(0, 600)],
   )
 }
 
@@ -486,7 +489,7 @@ export async function resolveExecutionTarget(sql: SqlClient, organizationId: str
   const row = rows[0]
   if (row?.provider === 'resend') {
     const config = parseResendConfig(row)
-    const apiKey = decryptSecret(row.secret_ciphertext) || envResendApiKey()
+    const apiKey = (decryptSecret(row.secret_ciphertext) || '').trim() || envResendApiKey()
     const envSender = resendEnvSender()
     return {
       mode: 'resend',

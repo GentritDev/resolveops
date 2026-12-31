@@ -1,6 +1,7 @@
 import {
   parseResendSender,
   RESEND_FALLBACK_FROM,
+  RESEND_OWNER_EMAIL,
   type ResendSender,
 } from '@/src/lib/resend-preset'
 import { isEmail } from './http'
@@ -10,6 +11,29 @@ export const RESEND_EMAILS_ENDPOINT = `${RESEND_API_ORIGIN}/emails`
 
 export function resendEnvApiKey() {
   return (process.env.RESEND_API_KEY || '').trim()
+}
+
+// Owner inbox for website inquiries and Reply-To on customer replies.
+export function resendOwnerEmail() {
+  return (process.env.CONTACT_TO_EMAIL || '').trim() || RESEND_OWNER_EMAIL
+}
+
+const MAX_PROVIDER_ERROR_LENGTH = 400
+
+type ResendPurpose = 'delivery' | 'connection-test'
+
+function describeProviderError(
+  status: number,
+  rawBody: string,
+  data: { message?: unknown } | null,
+  purpose: ResendPurpose,
+) {
+  const label = purpose === 'connection-test' ? 'test email' : 'email'
+  const body = rawBody.replace(/\s+/g, ' ').trim().slice(0, MAX_PROVIDER_ERROR_LENGTH)
+  const providerMessage =
+    typeof data?.message === 'string' ? data.message.replace(/\s+/g, ' ').trim().slice(0, MAX_PROVIDER_ERROR_LENGTH) : ''
+  const detail = body || providerMessage
+  return detail ? `Resend rejected the ${label} (HTTP ${status}): ${detail}` : `Resend rejected the ${label} with HTTP ${status}.`
 }
 
 // Single source of truth for the fallback sender: RESEND_FROM_EMAIL when set,
@@ -32,12 +56,17 @@ export async function sendResendEmail(input: {
   to: string
   subject: string
   text: string
+  replyTo?: string
   idempotencyKey: string
   timeoutSeconds?: number
+  purpose?: ResendPurpose
 }): Promise<ResendSendResult> {
+  const purpose = input.purpose ?? 'delivery'
   const apiKey = (input.apiKey || '').trim()
   const fromEmail = (input.fromEmail || '').trim()
   const to = (input.to || '').trim()
+  const replyTo = (input.replyTo || '').trim()
+  const subject = (input.subject || '').replace(/[\r\n]+/g, ' ').trim()
   const text = (input.text || '').trim()
 
   if (!apiKey) {
@@ -73,6 +102,8 @@ export async function sendResendEmail(input: {
     30,
     Math.max(1, Number(input.timeoutSeconds ?? process.env.ACTION_EXECUTOR_TIMEOUT_SECONDS) || 10),
   )
+  const payload: Record<string, unknown> = { from, to: [to], subject, text }
+  if (replyTo && isEmail(replyTo)) payload.reply_to = replyTo
 
   let response: Response
   try {
@@ -84,12 +115,14 @@ export async function sendResendEmail(input: {
         'Content-Type': 'application/json',
         'Idempotency-Key': input.idempotencyKey,
       },
-      body: JSON.stringify({ from, to: [to], subject: input.subject, text }),
+      body: JSON.stringify(payload),
       signal: AbortSignal.timeout(timeoutSeconds * 1000),
     })
   } catch (error) {
     const message =
-      'Resend did not confirm acceptance (timeout or network error). The delivery was not retried to prevent duplicate email.'
+      purpose === 'connection-test'
+        ? 'Could not reach Resend to send the test email (timeout or network error). Check the connection and try again.'
+        : 'Resend did not confirm acceptance (timeout or network error). The delivery was not retried to prevent duplicate email.'
     console.error('[resend] send failed before confirmation.', {
       idempotencyKey: input.idempotencyKey,
       from,
@@ -99,22 +132,24 @@ export async function sendResendEmail(input: {
     return { ok: false, errorCode: 'resend_unconfirmed', message }
   }
 
-  const data = (await response.json().catch(() => null)) as { id?: unknown; message?: unknown } | null
+  const rawBody = await response.text().catch(() => '')
+  let data: { id?: unknown; message?: unknown } | null = null
+  try {
+    data = rawBody ? (JSON.parse(rawBody) as { id?: unknown; message?: unknown }) : null
+  } catch {
+    data = null
+  }
 
   if (!response.ok) {
-    const providerMessage =
-      typeof data?.message === 'string' && data.message.trim() ? data.message.trim().slice(0, 200) : ''
     const errorCode = response.status === 401 || response.status === 403 ? 'resend_unauthorized' : 'resend_rejected'
-    const message = providerMessage
-      ? `Resend rejected the email (HTTP ${response.status}): ${providerMessage}`
-      : `Resend rejected the email with HTTP ${response.status}.`
+    const message = describeProviderError(response.status, rawBody, data, purpose)
     console.error('[resend] send rejected by provider.', {
       idempotencyKey: input.idempotencyKey,
       status: response.status,
-      providerMessage: providerMessage || undefined,
+      providerBody: rawBody.slice(0, 300) || undefined,
       from,
       to,
-      subject: input.subject,
+      subject,
     })
     return { ok: false, errorCode, message, httpStatus: response.status }
   }

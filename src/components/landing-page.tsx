@@ -14,8 +14,8 @@ import {
   USE_CASES,
   WORKFLOW_STEPS,
   type DemoAuditEvent,
-  planMailto,
 } from '@/src/lib/concept-content'
+import InquiryDialog, { type InquiryRequest } from './inquiry-dialog'
 import styles from './landing-page.module.css'
 
 const NAV_LINKS = [
@@ -432,6 +432,7 @@ function HeroPlate() {
 function LandingContent({ authEnabled }: { authEnabled: boolean }) {
   const t = DEMO_TICKET
   const menuRef = useRef<HTMLDetailsElement>(null)
+  const [inquiry, setInquiry] = useState<InquiryRequest | null>(null)
 
   function closeMenu() {
     menuRef.current?.removeAttribute('open')
@@ -491,6 +492,13 @@ function LandingContent({ authEnabled }: { authEnabled: boolean }) {
               <Link href="/workspace" className={`${styles.btn} ${styles.btnWhite} ${styles.btnLarge}`}>
                 Open the console <ArrowRight size={16} aria-hidden="true" />
               </Link>
+              <button
+                type="button"
+                onClick={() => setInquiry({ topic: 'Team plan access', source: 'hero' })}
+                className={`${styles.btn} ${styles.btnOutlineWhite} ${styles.btnLarge}`}
+              >
+                Request Team access <Mail size={16} aria-hidden="true" />
+              </button>
               <Link href="/support/demo" className={`${styles.btn} ${styles.btnOutlineWhite} ${styles.btnLarge}`}>
                 Try the intake demo <ArrowUpRight size={16} aria-hidden="true" />
               </Link>
@@ -795,12 +803,18 @@ function LandingContent({ authEnabled }: { authEnabled: boolean }) {
                   <p className={styles.planSummary}>{plan.summary}</p>
                   <div className={styles.planAction}>
                     {plan.contact ? (
-                      <a
-                        href={planMailto(plan.name)}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setInquiry({
+                            topic: plan.id === 'team' ? 'Team plan access' : 'Enterprise',
+                            source: 'pricing',
+                          })
+                        }
                         className={`${styles.btn} ${plan.id === 'team' ? styles.btnWhite : styles.btnOutlineDark} ${styles.btnBlock}`}
                       >
                         {plan.cta} <Mail size={15} aria-hidden="true" />
-                      </a>
+                      </button>
                     ) : (
                       <Link href="/workspace" className={`${styles.btn} ${styles.btnOutlineDark} ${styles.btnBlock}`}>
                         {plan.cta} <ArrowRight size={15} aria-hidden="true" />
@@ -819,7 +833,14 @@ function LandingContent({ authEnabled }: { authEnabled: boolean }) {
               ))}
             </div>
             <p className={styles.pricingNote}>
-              {PRICING_NOTE} <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
+              {PRICING_NOTE}{' '}
+              <button
+                type="button"
+                className={styles.linkButton}
+                onClick={() => setInquiry({ topic: 'General question', source: 'pricing' })}
+              >
+                {SUPPORT_EMAIL}
+              </button>
             </p>
           </div>
         </section>
@@ -843,7 +864,14 @@ function LandingContent({ authEnabled }: { authEnabled: boolean }) {
               </Link>
             </div>
             <p className={styles.ctaMail}>
-              Prefer to talk first? <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
+              Prefer to talk first?{' '}
+              <button
+                type="button"
+                className={styles.linkButton}
+                onClick={() => setInquiry({ topic: 'General question', source: 'contact' })}
+              >
+                {SUPPORT_EMAIL}
+              </button>
             </p>
           </div>
         </section>
@@ -872,14 +900,26 @@ function LandingContent({ authEnabled }: { authEnabled: boolean }) {
               <a href="#pricing">Sandbox — $0</a>
               <a href="#pricing">Team — $49</a>
               <a href="#pricing">Enterprise — Custom</a>
-              <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
+              <button
+                type="button"
+                className={styles.linkButton}
+                onClick={() => setInquiry({ topic: 'General question', source: 'contact' })}
+              >
+                {SUPPORT_EMAIL}
+              </button>
             </nav>
             <nav className={styles.footerCol} aria-label="Company links">
               <p className={styles.footerHeading}>Company</p>
               <a href="#approval">Approval gate</a>
               <a href="#capabilities">Capabilities</a>
               <a href="#get-started">Get started</a>
-              <a href={`mailto:${SUPPORT_EMAIL}`}>Contact</a>
+              <button
+                type="button"
+                className={styles.linkButton}
+                onClick={() => setInquiry({ topic: 'General question', source: 'contact' })}
+              >
+                Contact
+              </button>
             </nav>
           </div>
           <div className={styles.footerBottom}>
@@ -888,6 +928,14 @@ function LandingContent({ authEnabled }: { authEnabled: boolean }) {
           </div>
         </div>
       </footer>
+
+      {inquiry ? (
+        <InquiryDialog
+          key={`${inquiry.topic}:${inquiry.source}`}
+          request={inquiry}
+          onClose={() => setInquiry(null)}
+        />
+      ) : null}
     </div>
   )
 }

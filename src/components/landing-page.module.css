@@ -1564,3 +1564,207 @@
     display: none;
   }
 }
+
+/* Inline link-style buttons ------------------------------------------------- */
+
+.linkButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  text-align: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.pricingNote .linkButton {
+  color: var(--ink);
+}
+.ctaMail .linkButton {
+  color: var(--white);
+}
+.footerCol .linkButton {
+  color: rgba(255, 255, 255, 0.88);
+  text-decoration: none;
+  line-height: 1.4;
+}
+.footerCol .linkButton:hover {
+  color: var(--white);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Inquiry dialog ------------------------------------------------------------ */
+
+.inquiryDialog {
+  width: min(560px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 0;
+  background: var(--white);
+  color: var(--ink);
+  font-family: inherit;
+  overflow: auto;
+}
+.inquiryDialog::backdrop {
+  background: rgba(23, 43, 56, 0.62);
+}
+.inquiryPanel {
+  padding: 26px 28px 22px;
+}
+.inquiryHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+.inquiryTitle {
+  margin: 10px 0 0;
+  font-size: clamp(22px, 4vw, 30px);
+  line-height: 1.08;
+  letter-spacing: -0.015em;
+  font-weight: 800;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+.inquiryClose {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 0;
+  background: var(--white);
+  color: var(--ink);
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.inquiryClose:hover {
+  background: var(--paper);
+}
+.inquiryLede {
+  margin: 12px 0 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+.inquiryForm {
+  display: grid;
+  gap: 14px;
+  margin-top: 20px;
+}
+.inquiryRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.inquiryField {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.inquiryLabel {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--ink);
+}
+.inquiryLabel span {
+  font-weight: 500;
+  color: var(--muted);
+}
+.inquiryInput,
+.inquirySelect,
+.inquiryTextarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 0;
+  background: var(--white);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.inquiryInput,
+.inquirySelect {
+  height: 42px;
+}
+.inquiryTextarea {
+  min-height: 120px;
+  resize: vertical;
+}
+.inquiryInput:focus-visible,
+.inquirySelect:focus-visible,
+.inquiryTextarea:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+.inquiryInput:disabled,
+.inquirySelect:disabled,
+.inquiryTextarea:disabled {
+  background: var(--paper);
+  color: var(--muted);
+}
+.inquiryError {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.inquirySuccess {
+  display: grid;
+  gap: 14px;
+  margin-top: 20px;
+}
+.inquirySuccessTitle {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+.inquirySuccess .inquiryLede {
+  margin: 0;
+}
+.inquiryFootnote {
+  margin: 14px 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.inquiryFootnote a {
+  color: var(--ink);
+  text-underline-offset: 3px;
+}
+.spin {
+  animation: inquirySpin 0.8s linear infinite;
+}
+@keyframes inquirySpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 560px) {
+  .inquiryPanel {
+    padding: 22px 20px 18px;
+  }
+  .inquiryRow {
+    grid-template-columns: 1fr;
+  }
+}

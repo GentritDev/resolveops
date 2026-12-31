@@ -19,7 +19,7 @@ export async function findPublicOrganization(sql: SqlClient, slug: string): Prom
   return rows[0] ?? null
 }
 
-async function enforceRateLimit(sql: SqlClient, bucketKey: string, limit: number, windowSeconds: number) {
+export async function enforceRateLimit(sql: SqlClient, bucketKey: string, limit: number, windowSeconds: number) {
   const rows = await sql.query<{ request_count: number }>(
     `INSERT INTO public.intake_rate_limits AS limits (bucket_key, window_start, request_count)
      VALUES ($1, to_timestamp(floor(extract(epoch from now()) / $2::int) * $2::int), 1)
@@ -28,7 +28,7 @@ async function enforceRateLimit(sql: SqlClient, bucketKey: string, limit: number
     [bucketKey, windowSeconds],
   )
   if (Number(rows[0]?.request_count ?? 0) > limit) {
-    throw new HttpError('Too many support requests from this connection. Please wait a few minutes and try again.', 429)
+    throw new HttpError('Too many requests from this connection. Please wait a few minutes and try again.', 429)
   }
 }
 

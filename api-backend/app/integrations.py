@@ -101,7 +101,7 @@ async def resolve_organization_executor(connection: Any, organization_id: str) -
     config = _config_dict(row["config"])
     if provider == "resend":
         env_api_key, env_from_email, env_from_name = resend_env_config()
-        api_key = decrypt_secret(row["secret_ciphertext"]) or env_api_key
+        api_key = (decrypt_secret(row["secret_ciphertext"]) or "").strip() or env_api_key
         config_from_email = str(config.get("fromEmail") or "").strip()
         config_from_name = str(config.get("fromName") or "").strip()
         from_email = config_from_email or env_from_email

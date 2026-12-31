@@ -1,6 +1,6 @@
-import { RESEND_FALLBACK_FROM_EMAIL } from '@/src/lib/resend-preset'
+import { RESEND_OWNER_EMAIL } from '@/src/lib/resend-preset'
 
-export const SUPPORT_EMAIL = RESEND_FALLBACK_FROM_EMAIL
+export const SUPPORT_EMAIL = RESEND_OWNER_EMAIL
 
 export type AuditLine = {
   time: string
@@ -189,11 +189,6 @@ export type Plan = {
   features: string[]
   cta: string
   contact: boolean
-}
-
-export function planMailto(planName: string) {
-  const subject = encodeURIComponent(`ResolveOps ${planName} plan access`)
-  return `mailto:${SUPPORT_EMAIL}?subject=${subject}`
 }
 
 export const PLANS: Plan[] = [

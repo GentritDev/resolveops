@@ -10,7 +10,7 @@ import {
 } from './deliveries'
 import { HttpError, isEmail } from './http'
 import { resolveExecutionTarget, updateIntegrationStatus, type ExecutionTarget } from './integrations'
-import { sendResendEmail } from './resend'
+import { resendOwnerEmail, sendResendEmail } from './resend'
 import type { TicketRow } from './resolveops'
 import type { Membership } from './workspace'
 
@@ -188,6 +188,7 @@ async function runResend(
     to: recipient,
     subject,
     text: bodyText,
+    replyTo: resendOwnerEmail(),
     idempotencyKey,
   })
   if (!sendResult.ok) {
